@@ -183,6 +183,19 @@ function applyData(nextData) {
     pill.textContent = 'All certificates healthy';
   }
   document.getElementById('updated').textContent = 'Last checked: ' + new Date(data.GeneratedAt).toLocaleString();
+  const isGhPages = (window.location.hostname || '').endsWith('.github.io');
+  const isLocalFile = window.location.protocol === 'file:';
+  const refreshBtn = document.getElementById('refreshBtn');
+  if (refreshBtn && !refreshBtn.disabled) {
+    if (isLocalFile) {
+      refreshBtn.style.display = 'none';
+    } else if (isGhPages) {
+      refreshBtn.textContent = 'Reload Latest';
+      refreshBtn.title = 'Fetch the latest GitHub Pages snapshot without browser cache';
+    } else {
+      refreshBtn.textContent = 'Refresh Now';
+    }
+  }
   const scanBtn = document.getElementById('runScanBtn');
   if (scanBtn) {
     const host = window.location.hostname || '';
@@ -229,10 +242,35 @@ function showNotice(cls, msg) {
   box.innerHTML = '<span>' + msg + '</span><button type="button" class="btn-copy" onclick="this.parentElement.className=\'notice-bar\'">Dismiss</button>';
 }
 
+async function reloadStaticSnapshot(btn) {
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Reloading...';
+  try {
+    const url = window.location.href.split('#')[0] + (window.location.search ? '&' : '?') + '_t=' + Date.now();
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const htmlText = await res.text();
+    const m = htmlText.match(/<script id="payload" type="application\/json">([\s\S]*?)<\/script>/);
+    if (!m) throw new Error('Snapshot payload not found');
+    const nextData = JSON.parse(m[1]);
+    applyData(nextData);
+    showNotice('ok', 'Latest deployed snapshot loaded &middot; Last checked: <b>' + esc(new Date(nextData.GeneratedAt).toLocaleString()) + '</b>');
+  } catch (err) {
+    showNotice('bad', 'Reload failed: ' + esc(err?.message || err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Reload Latest';
+  }
+}
+
 async function runLiveRefresh() {
   const btn = document.getElementById('refreshBtn');
   if (location.protocol === 'file:') {
-    showNotice('warn', 'Opened as a local file. Run <b>Run-SSL-Checker.bat</b> to refresh locally, or open the Vercel deployment for 1-click live refresh.');
+    showNotice('warn', 'Opened as a local file. Run <b>Run-SSL-Checker.bat</b> to refresh locally.');
+    return;
+  }
+  if ((window.location.hostname || '').endsWith('.github.io')) {
+    await reloadStaticSnapshot(btn);
     return;
   }
 
@@ -242,7 +280,7 @@ async function runLiveRefresh() {
     const res = await fetch('/api/check', { cache: 'no-store' });
     const ct = res.headers.get('content-type') || '';
     if (res.status === 404 || !ct.includes('application/json')) {
-      showNotice('warn', 'Live API (<code>/api/check</code>) is not available on static hosting like GitHub Pages. Deploy this repo on <b>Vercel</b> for 1-click live refresh.');
+      await reloadStaticSnapshot(btn);
       return;
     }
     const nextData = await res.json();
@@ -254,7 +292,7 @@ async function runLiveRefresh() {
     showNotice('bad', 'Live check failed: ' + esc(err?.message || err));
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Refresh Now';
+    btn.textContent = (window.location.hostname || '').endsWith('.github.io') ? 'Reload Latest' : 'Refresh Now';
   }
 }
 
