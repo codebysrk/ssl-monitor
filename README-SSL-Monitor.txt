@@ -4,8 +4,11 @@ SSL MONITOR — WINDOWS 11
 FILES
 -----
 Check-SSL-Expiry.ps1       Windows PowerShell checker for local runs.
-check-ssl.mjs              Cross-platform zero-dependency Node.js checker (for GitHub Actions / Linux / Windows).
+lib\ssl-core.mjs           Shared zero-dependency Node.js SSL/TLS inspection core.
+check-ssl.mjs              Cross-platform CLI checker (for GitHub Actions / Linux / Windows).
+api\check.mjs              Vercel Serverless Function endpoint (/api/check) for 1-click live refresh.
 dashboard-template.html    Shared HTML/CSS/JS template used by both checkers.
+vercel.json / package.json Vercel deployment config (bundles SSL-Monitor-Config.json with /api/check).
 Run-SSL-Checker.bat        Double-click launcher for a manual Windows run.
 SSL-Monitor-Config.json    Thresholds, domain list, report retention days, and explicit notification state.
 .github\workflows\ssl-monitor.yml  Autonomous daily GitHub Actions workflow + GitHub Pages deploy.
@@ -46,6 +49,12 @@ CLOUD AUTONOMOUS MODE (GITHUB ACTIONS + GITHUB PAGES)
 5. Optional alerts: Add repository Secrets (Settings -> Secrets and variables -> Actions):
    - Telegram: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
    - Slack / Discord / Google Chat: ALERT_WEBHOOK_URL
+
+VERCEL LIVE REFRESH MODE (1-CLICK "REFRESH NOW" BUTTON)
+-------------------------------------------------------
+1. Import the GitHub repository (codebysrk/ssl-monitor) in Vercel (Framework Preset: Other, Build Command: empty, Output Directory: .).
+2. Vercel serves index.html at / and api/check.mjs at /api/check.
+3. Clicking "Refresh Now" in the dashboard calls /api/check, runs a live parallel SSL scan across all configured domains, and updates the dashboard in real time.
 
 EMAIL AND NOTIFICATIONS (LOCAL WINDOWS)
 ---------------------------------------
