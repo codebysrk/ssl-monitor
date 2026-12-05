@@ -1,0 +1,6 @@
+Reports/
+reports-history/
+site/
+*.log
+.DS_Store
+Thumbs.db

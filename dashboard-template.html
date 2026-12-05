@@ -1,0 +1,435 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SSL Monitor Dashboard</title>
+<style>
+:root{
+  --bg:#f1f5f9; --surface:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --navy:#0f172a; --navy-soft:#1e293b; --accent:#2563eb;
+  --ok-bg:#dcfce7; --ok-ink:#166534;
+  --warn-bg:#fef3c7; --warn-ink:#92400e;
+  --bad-bg:#fee2e2; --bad-ink:#991b1b;
+  --info-bg:#dbeafe; --info-ink:#1e40af;
+  --neu-bg:#f1f5f9; --neu-ink:#475569;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+header{background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#fff;padding:22px 24px}
+.header-inner,.wrap{max-width:1280px;margin:0 auto}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-0.01em}
+.subtitle{margin:3px 0 0;color:#cbd5e1;font-size:13px}
+.header-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill-status{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#ffffff1a;color:#e2e8f0;border:1px solid #ffffff26}
+.pill-status.alert{background:#dc262633;color:#fecaca;border-color:#f8717166}
+.pill-status.good{background:#16a34a33;color:#bbf7d0;border-color:#4ade8066}
+.wrap{padding:20px 24px 36px}
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .1s;text-align:left;font:inherit}
+.card:hover{border-color:#cbd5e1;box-shadow:0 4px 12px rgba(15,23,42,.06);transform:translateY(-1px)}
+.card.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+.card-label{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.card-val{display:block;font-size:28px;font-weight:700;line-height:1.15;margin-top:6px;color:var(--ink)}
+.card-sub{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.c-ok .card-val{color:#15803d}
+.c-warn .card-val{color:#b45309}
+.c-bad .card-val{color:#b91c1c}
+.c-info .card-val{color:#1d4ed8}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 14px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--surface);color:var(--neu-ink);border-radius:999px;padding:7px 13px;font:600 12px/1 inherit;cursor:pointer;transition:all .15s}
+.tab:hover{background:#f8fafc}
+.tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.controls input,.controls select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 12px;font:13px inherit;outline:none}
+.controls input{width:240px}
+.controls input:focus,.controls select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.04)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--line);background:#fafbfc}
+.panel-title{font-weight:700;font-size:14px}
+.panel-count{font-size:12px;color:var(--muted)}
+.table-wrap{overflow:auto;max-height:68vh}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:#f8fafc;position:sticky;top:0;z-index:2}
+tbody tr.main-row:hover{background:#f8fafc}
+.dom-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.dom-name{font-weight:600;color:var(--ink);font-size:14px;word-break:break-word}
+.dom-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.dom-cn{font-weight:500;color:#334155;word-break:break-word}
+.btn-copy{border:1px solid var(--line);background:#f8fafc;color:var(--muted);border-radius:5px;padding:2px 7px;font:600 11px/1.3 inherit;cursor:pointer;white-space:nowrap;transition:all .12s}
+.btn-copy:hover{background:#eef2f7;color:var(--ink);border-color:#cbd5e1}
+.btn-copy.copied{background:var(--ok-bg);color:var(--ok-ink);border-color:#86efac}
+.badge-wild{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.info{background:var(--info-bg);color:var(--info-ink)}
+.neu{background:var(--neu-bg);color:var(--neu-ink)}
+.days-main{font-weight:700;font-size:13px}
+.days-ok{color:#15803d}
+.days-warn{color:#b45309}
+.days-bad{color:#b91c1c}
+.days-date{font-size:12px;color:var(--muted);margin-top:2px}
+.ca-name{font-weight:500;color:var(--ink);font-size:13px}
+.summary-msg{font-size:13px;color:var(--neu-ink)}
+.btn-det{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;padding:4px 9px;font:600 11px inherit;cursor:pointer;margin-left:8px;white-space:nowrap}
+.btn-det:hover{background:#f1f5f9;color:var(--ink)}
+.det-cell{display:flex;align-items:center;justify-content:space-between;gap:8px}
+tr.detail-row{display:none;background:#f8fafc}
+tr.detail-row.open{display:table-row}
+.detail-box{padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 18px;font-size:12px;border-left:3px solid var(--accent);background:#f8fafc}
+.kv span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.kv strong,.kv code{display:block;margin-top:2px;color:var(--ink);font-weight:600;word-break:break-word}
+.kv code{font-family:Consolas,monospace;font-weight:500;font-size:11.5px;background:#eef2f7;padding:3px 6px;border-radius:4px}
+.foot{margin-top:14px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media(max-width:1024px){.cards{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){.cards{grid-template-columns:repeat(2,1fr)}.controls input{width:100%}.wrap{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>SSL Monitor</h1>
+      <p class="subtitle">Certificate expiry and connection health across your domains</p>
+    </div>
+    <div class="header-meta">
+      <span id="healthPill" class="pill-status">Loading...</span>
+      <span id="updated" class="pill-status"></span>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="cards" id="cards"></section>
+  <div class="toolbar">
+    <div class="tabs" id="tabs"></div>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search domain, issuer, or error...">
+      <select id="sortBy" aria-label="Sort rows">
+        <option value="attention">Sort: Needs attention first</option>
+        <option value="daysAsc">Sort: Expiry soonest</option>
+        <option value="domain">Sort: Domain (A-Z)</option>
+      </select>
+    </div>
+  </div>
+  <section class="panel">
+    <div class="panel-head">
+      <span class="panel-title">Certificate Inventory</span>
+      <span class="panel-count" id="rowCount"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Domain &amp; Cert CN</th>
+            <th>Status</th>
+            <th>Expiry</th>
+            <th>Issuer</th>
+            <th>Summary &amp; Details</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="foot">
+    <span>Click any card or tab above to filter &middot; Click <b>Details</b> on any row for technical TLS &amp; certificate info.</span>
+    <span>Local snapshot from latest check</span>
+  </div>
+</main>
+<script id="payload" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById('payload').textContent);
+const rows = data.Results || [];
+const sum = data.Summary || {};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let activeFilter = 'all';
+let openDetails = new Set();
+
+const attentionCount = (sum.Expired || 0) + (sum.Expiring || 0) + (sum.HostnameIssues || 0) + (sum.TrustIssues || 0) + (sum.Failed || 0);
+const pill = document.getElementById('healthPill');
+if (attentionCount > 0) {
+  pill.className = 'pill-status alert';
+  pill.textContent = attentionCount + ' need attention';
+} else {
+  pill.className = 'pill-status good';
+  pill.textContent = 'All certificates healthy';
+}
+document.getElementById('updated').textContent = 'Last checked: ' + new Date(data.GeneratedAt).toLocaleString();
+
+const cardDefs = [
+  { key: 'all', label: 'All Domains', val: sum.Total || 0, sub: 'Monitored sites', cls: '' },
+  { key: 'attention', label: 'Needs Attention', val: attentionCount, sub: 'Action or check needed', cls: attentionCount ? 'c-bad' : 'c-ok' },
+  { key: 'valid', label: 'Healthy', val: sum.Valid || 0, sub: 'Valid & trusted', cls: 'c-ok' },
+  { key: 'expiring', label: 'Expiring Soon', val: sum.Expiring || 0, sub: 'Within alert window', cls: 'c-warn' },
+  { key: 'expired', label: 'Expired', val: sum.Expired || 0, sub: 'Renew immediately', cls: 'c-bad' },
+  { key: 'failed', label: 'Unreachable', val: sum.Failed || 0, sub: 'DNS / connection error', cls: 'c-info' }
+];
+
+const tabDefs = [
+  { key: 'all', label: 'All (' + (sum.Total || 0) + ')' },
+  { key: 'attention', label: 'Needs Attention (' + attentionCount + ')' },
+  { key: 'expiring', label: 'Expiring (' + (sum.Expiring || 0) + ')' },
+  { key: 'expired', label: 'Expired (' + (sum.Expired || 0) + ')' },
+  { key: 'failed', label: 'Unreachable (' + (sum.Failed || 0) + ')' },
+  { key: 'valid', label: 'Healthy (' + (sum.Valid || 0) + ')' }
+];
+if ((sum.HostnameIssues || 0) + (sum.TrustIssues || 0) > 0) {
+  tabDefs.splice(4, 0, { key: 'certissue', label: 'Trust / Hostname (' + ((sum.HostnameIssues || 0) + (sum.TrustIssues || 0)) + ')' });
+}
+const wildcardCount = rows.filter(r => getWildcards(r).length > 0).length;
+if (wildcardCount > 0) {
+  tabDefs.push({ key: 'wildcard', label: 'Wildcard (' + wildcardCount + ')' });
+}
+
+function setFilter(key) {
+  activeFilter = key;
+  renderChrome();
+  renderRows();
+}
+
+function renderChrome() {
+  document.getElementById('cards').innerHTML = cardDefs.map(c =>
+    `<button type="button" class="card ${c.cls} ${activeFilter === c.key ? 'active' : ''}" onclick="setFilter('${c.key}')">` +
+    `<span class="card-label">${esc(c.label)}</span>` +
+    `<span class="card-val">${c.val}</span>` +
+    `<span class="card-sub">${esc(c.sub)}</span>` +
+    `</button>`
+  ).join('');
+
+  document.getElementById('tabs').innerHTML = tabDefs.map(t =>
+    `<button type="button" class="tab ${activeFilter === t.key ? 'active' : ''}" onclick="setFilter('${t.key}')">${esc(t.label)}</button>`
+  ).join('');
+}
+
+function matchesFilter(r) {
+  const s = r.Status || '';
+  if (activeFilter === 'all') return true;
+  if (activeFilter === 'valid') return s === 'VALID';
+  if (activeFilter === 'expired') return s === 'EXPIRED';
+  if (activeFilter === 'expiring') return s.startsWith('EXPIRING');
+  if (activeFilter === 'failed') return s === 'CHECK FAILED';
+  if (activeFilter === 'certissue') return s === 'HOSTNAME MISMATCH' || s === 'TRUST ERROR';
+  if (activeFilter === 'wildcard') return getWildcards(r).length > 0;
+  if (activeFilter === 'attention') return s !== 'VALID';
+  return true;
+}
+
+function statusMeta(r) {
+  const s = r.Status || '';
+  if (s === 'VALID') return { label: 'VALID', cls: 'ok' };
+  if (s === 'EXPIRED') return { label: 'EXPIRED', cls: 'bad' };
+  if (s === 'CHECK FAILED') return { label: 'UNREACHABLE', cls: 'neu' };
+  if (s === 'HOSTNAME MISMATCH') return { label: 'HOSTNAME MISMATCH', cls: 'bad' };
+  if (s === 'TRUST ERROR') return { label: 'TRUST ERROR', cls: 'bad' };
+  if (s.startsWith('EXPIRING')) return { label: 'EXPIRING SOON', cls: 'warn' };
+  return { label: s, cls: 'neu' };
+}
+
+function parseIssuer(raw) {
+  if (!raw) return '&mdash;';
+  const o = raw.match(/O=([^,]+)/);
+  const cn = raw.match(/CN=([^,]+)/);
+  if (o && cn) return esc(o[1]) + ' <span style="color:#64748b;font-size:12px">(' + esc(cn[1]) + ')</span>';
+  if (o) return esc(o[1]);
+  if (cn) return esc(cn[1]);
+  return esc(raw);
+}
+
+function formatDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatExpiry(r) {
+  if (r.DaysRemaining === null || r.DaysRemaining === undefined) return '<span class="days-date">&mdash;</span>';
+  const d = r.DaysRemaining;
+  const dateStr = formatDate(r.ExpiryDate);
+  if (d < 0) return `<div class="days-main days-bad">${Math.abs(d)} days ago</div><div class="days-date">${esc(dateStr)}</div>`;
+  if (d === 0) return `<div class="days-main days-bad">Expires today</div><div class="days-date">${esc(dateStr)}</div>`;
+  if (d <= 30) return `<div class="days-main days-warn">${d} days left</div><div class="days-date">${esc(dateStr)}</div>`;
+  return `<div class="days-main days-ok">${d} days left</div><div class="days-date">${esc(dateStr)}</div>`;
+}
+
+function friendlySummary(r) {
+  const s = r.Status || '';
+  if (s === 'VALID') return 'Certificate valid &amp; trusted';
+  if (s.startsWith('EXPIRING')) return 'Renew soon (' + r.DaysRemaining + ' days remaining)';
+  if (s === 'EXPIRED') return 'Expired ' + Math.abs(r.DaysRemaining) + ' days ago &mdash; renewal required';
+  if (s === 'HOSTNAME MISMATCH') return 'Certificate name does not match domain';
+  if (s === 'TRUST ERROR') return 'Untrusted or incomplete certificate chain';
+  const err = r.ConnectionError || '';
+  if (/No such host is known/i.test(err)) return 'DNS not found (no such host)';
+  if (/timed out/i.test(err)) return 'Connection timed out on port 443';
+  if (/refused/i.test(err)) return 'Connection refused on port 443';
+  return err ? esc(err) : 'Connection failed';
+}
+
+function boolBadge(val, t, f) {
+  if (val === true) return `<span class="badge ok">${t}</span>`;
+  if (val === false) return `<span class="badge bad">${f}</span>`;
+  return `<span class="badge neu">UNKNOWN</span>`;
+}
+
+function priorityRank(r) {
+  const s = r.Status || '';
+  if (s === 'EXPIRED') return 1;
+  if (s.startsWith('EXPIRING')) return 2;
+  if (s === 'HOSTNAME MISMATCH' || s === 'TRUST ERROR') return 3;
+  if (s === 'CHECK FAILED') return 4;
+  return 5;
+}
+
+function sortRows(list, mode) {
+  const copy = [...list];
+  if (mode === 'domain') return copy.sort((a, b) => a.Domain.localeCompare(b.Domain));
+  if (mode === 'daysAsc') {
+    return copy.sort((a, b) => (a.DaysRemaining ?? 999999) - (b.DaysRemaining ?? 999999) || a.Domain.localeCompare(b.Domain));
+  }
+  return copy.sort((a, b) => priorityRank(a) - priorityRank(b) || (a.DaysRemaining ?? 999999) - (b.DaysRemaining ?? 999999) || a.Domain.localeCompare(b.Domain));
+}
+
+function parseSubjectCN(raw) {
+  if (!raw) return '';
+  const cn = raw.match(/CN=([^,]+)/i);
+  return cn ? cn[1].trim() : raw.trim();
+}
+
+function splitList(raw) {
+  if (!raw) return [];
+  return String(raw).split(';').map(x => x.trim()).filter(Boolean);
+}
+
+function getWildcards(r) {
+  const seen = new Set();
+  const add = v => { if (v && v.startsWith('*.') && !seen.has(v)) seen.add(v); };
+  splitList(r.WildcardDomains).forEach(add);
+  splitList(r.SanDomains).forEach(add);
+  const cn = parseSubjectCN(r.Subject);
+  add(cn);
+  return [...seen];
+}
+
+function showCopied(btn) {
+  const orig = btn.getAttribute('data-label') || 'Copy';
+  btn.textContent = 'Copied';
+  btn.classList.add('copied');
+  clearTimeout(btn._copyTimer);
+  btn._copyTimer = setTimeout(() => {
+    btn.textContent = orig;
+    btn.classList.remove('copied');
+  }, 1400);
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
+}
+
+function copyText(btn) {
+  const text = btn.getAttribute('data-copy') || '';
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showCopied(btn)).catch(() => {
+      fallbackCopy(text);
+      showCopied(btn);
+    });
+  } else {
+    fallbackCopy(text);
+    showCopied(btn);
+  }
+}
+
+function toggleDetail(domain) {
+  if (openDetails.has(domain)) openDetails.delete(domain);
+  else openDetails.add(domain);
+  renderRows();
+}
+
+function renderRows() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const sortMode = document.getElementById('sortBy').value;
+  const filtered = sortRows(
+    rows.filter(r => matchesFilter(r) && (!q || JSON.stringify(r).toLowerCase().includes(q))),
+    sortMode
+  );
+
+  document.getElementById('rowCount').textContent = `Showing ${filtered.length} of ${rows.length} domains`;
+
+  if (!filtered.length) {
+    document.getElementById('rows').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:28px;color:#64748b">No domains match the selected filter.</td></tr>';
+    return;
+  }
+
+  document.getElementById('rows').innerHTML = filtered.map(r => {
+    const meta = statusMeta(r);
+    const isOpen = openDetails.has(r.Domain);
+    const certCn = parseSubjectCN(r.Subject);
+    const wildcards = getWildcards(r);
+    const cnIsWild = certCn.startsWith('*.');
+    const certLine = certCn
+      ? `<div class="dom-sub"><span>Cert CN:</span><span class="dom-cn">${esc(certCn)}</span>${cnIsWild ? '<span class="badge-wild">WILDCARD</span>' : ''}<button type="button" class="btn-copy" data-label="Copy" data-copy="${esc(certCn)}" onclick="copyText(this)">Copy</button></div>`
+      : `<div class="dom-sub"><span>Cert CN:</span><span>&mdash;</span></div>`;
+    const extraWildcards = wildcards.filter(w => w !== certCn);
+    const wildLine = extraWildcards.length
+      ? extraWildcards.map(w => `<div class="dom-sub"><span class="badge-wild">WILDCARD</span><span class="dom-cn">${esc(w)}</span><button type="button" class="btn-copy" data-label="Copy" data-copy="${esc(w)}" onclick="copyText(this)">Copy</button></div>`).join('')
+      : '';
+    const sanList = splitList(r.SanDomains);
+    const techErrors = [r.ConnectionError, r.SslPolicyErrors !== 'None' ? r.SslPolicyErrors : '', r.ChainErrors].filter(Boolean).join(' | ');
+
+    return `
+      <tr class="main-row">
+        <td>
+          <div class="dom-line">
+            <span class="dom-name">${esc(r.Domain)}</span>
+            <button type="button" class="btn-copy" data-label="Copy" data-copy="${esc(r.Domain)}" onclick="copyText(this)">Copy</button>
+          </div>
+          ${certLine}
+          ${wildLine}
+        </td>
+        <td><span class="badge ${meta.cls}">${esc(meta.label)}</span></td>
+        <td>${formatExpiry(r)}</td>
+        <td><div class="ca-name">${parseIssuer(r.Issuer)}</div></td>
+        <td>
+          <div class="det-cell">
+            <span class="summary-msg">${friendlySummary(r)}</span>
+            <button type="button" class="btn-det" data-domain="${esc(r.Domain)}" onclick="toggleDetail(this.getAttribute('data-domain'))">${isOpen ? 'Hide' : 'Details'}</button>
+          </div>
+        </td>
+      </tr>
+      <tr class="detail-row ${isOpen ? 'open' : ''}">
+        <td colspan="5" style="padding:0">
+          <div class="detail-box">
+            <div class="kv"><span>Hostname Check</span><strong>${boolBadge(r.HostnameValid, 'MATCH', 'MISMATCH')}</strong></div>
+            <div class="kv"><span>Trust Chain</span><strong>${boolBadge(r.TrustValid, 'TRUSTED', 'UNTRUSTED')}</strong></div>
+            <div class="kv"><span>TLS Protocol</span><strong>${esc(r.TlsProtocol || 'N/A')}</strong></div>
+            <div class="kv"><span>Subject</span><strong>${esc(r.Subject || 'N/A')}</strong></div>
+            <div class="kv"><span>Wildcard Domains</span><strong>${wildcards.length ? esc(wildcards.join(', ')) : 'None'}</strong></div>
+            <div class="kv"><span>Thumbprint</span><code>${esc(r.Thumbprint || 'N/A')}</code></div>
+            <div class="kv"><span>Full Issuer</span><strong>${esc(r.Issuer || 'N/A')}</strong></div>
+            <div class="kv" style="grid-column:1/-1"><span>SAN Domains (Covered)</span><code>${sanList.length ? esc(sanList.join(', ')) : 'N/A (Run checker to populate)'}</code></div>
+            <div class="kv" style="grid-column:1/-1"><span>Raw Connection / Validation Output</span><code>${esc(techErrors || 'No errors')}</code></div>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+document.getElementById('search').addEventListener('input', renderRows);
+document.getElementById('sortBy').addEventListener('change', renderRows);
+renderChrome();
+renderRows();
+</script>
+</body>
+</html>

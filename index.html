@@ -1,0 +1,435 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SSL Monitor Dashboard</title>
+<style>
+:root{
+  --bg:#f1f5f9; --surface:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --navy:#0f172a; --navy-soft:#1e293b; --accent:#2563eb;
+  --ok-bg:#dcfce7; --ok-ink:#166534;
+  --warn-bg:#fef3c7; --warn-ink:#92400e;
+  --bad-bg:#fee2e2; --bad-ink:#991b1b;
+  --info-bg:#dbeafe; --info-ink:#1e40af;
+  --neu-bg:#f1f5f9; --neu-ink:#475569;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+header{background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#fff;padding:22px 24px}
+.header-inner,.wrap{max-width:1280px;margin:0 auto}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-0.01em}
+.subtitle{margin:3px 0 0;color:#cbd5e1;font-size:13px}
+.header-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill-status{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#ffffff1a;color:#e2e8f0;border:1px solid #ffffff26}
+.pill-status.alert{background:#dc262633;color:#fecaca;border-color:#f8717166}
+.pill-status.good{background:#16a34a33;color:#bbf7d0;border-color:#4ade8066}
+.wrap{padding:20px 24px 36px}
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .1s;text-align:left;font:inherit}
+.card:hover{border-color:#cbd5e1;box-shadow:0 4px 12px rgba(15,23,42,.06);transform:translateY(-1px)}
+.card.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+.card-label{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.card-val{display:block;font-size:28px;font-weight:700;line-height:1.15;margin-top:6px;color:var(--ink)}
+.card-sub{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+.c-ok .card-val{color:#15803d}
+.c-warn .card-val{color:#b45309}
+.c-bad .card-val{color:#b91c1c}
+.c-info .card-val{color:#1d4ed8}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 14px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--surface);color:var(--neu-ink);border-radius:999px;padding:7px 13px;font:600 12px/1 inherit;cursor:pointer;transition:all .15s}
+.tab:hover{background:#f8fafc}
+.tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.controls input,.controls select{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 12px;font:13px inherit;outline:none}
+.controls input{width:240px}
+.controls input:focus,.controls select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.04)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--line);background:#fafbfc}
+.panel-title{font-weight:700;font-size:14px}
+.panel-count{font-size:12px;color:var(--muted)}
+.table-wrap{overflow:auto;max-height:68vh}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 16px;text-align:left;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);background:#f8fafc;position:sticky;top:0;z-index:2}
+tbody tr.main-row:hover{background:#f8fafc}
+.dom-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.dom-name{font-weight:600;color:var(--ink);font-size:14px;word-break:break-word}
+.dom-sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.dom-cn{font-weight:500;color:#334155;word-break:break-word}
+.btn-copy{border:1px solid var(--line);background:#f8fafc;color:var(--muted);border-radius:5px;padding:2px 7px;font:600 11px/1.3 inherit;cursor:pointer;white-space:nowrap;transition:all .12s}
+.btn-copy:hover{background:#eef2f7;color:var(--ink);border-color:#cbd5e1}
+.btn-copy.copied{background:var(--ok-bg);color:var(--ok-ink);border-color:#86efac}
+.badge-wild{background:#ede9fe;color:#5b21b6;border:1px solid #ddd6fe;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.info{background:var(--info-bg);color:var(--info-ink)}
+.neu{background:var(--neu-bg);color:var(--neu-ink)}
+.days-main{font-weight:700;font-size:13px}
+.days-ok{color:#15803d}
+.days-warn{color:#b45309}
+.days-bad{color:#b91c1c}
+.days-date{font-size:12px;color:var(--muted);margin-top:2px}
+.ca-name{font-weight:500;color:var(--ink);font-size:13px}
+.summary-msg{font-size:13px;color:var(--neu-ink)}
+.btn-det{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:6px;padding:4px 9px;font:600 11px inherit;cursor:pointer;margin-left:8px;white-space:nowrap}
+.btn-det:hover{background:#f1f5f9;color:var(--ink)}
+.det-cell{display:flex;align-items:center;justify-content:space-between;gap:8px}
+tr.detail-row{display:none;background:#f8fafc}
+tr.detail-row.open{display:table-row}
+.detail-box{padding:12px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 18px;font-size:12px;border-left:3px solid var(--accent);background:#f8fafc}
+.kv span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.kv strong,.kv code{display:block;margin-top:2px;color:var(--ink);font-weight:600;word-break:break-word}
+.kv code{font-family:Consolas,monospace;font-weight:500;font-size:11.5px;background:#eef2f7;padding:3px 6px;border-radius:4px}
+.foot{margin-top:14px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media(max-width:1024px){.cards{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){.cards{grid-template-columns:repeat(2,1fr)}.controls input{width:100%}.wrap{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>SSL Monitor</h1>
+      <p class="subtitle">Certificate expiry and connection health across your domains</p>
+    </div>
+    <div class="header-meta">
+      <span id="healthPill" class="pill-status">Loading...</span>
+      <span id="updated" class="pill-status"></span>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="cards" id="cards"></section>
+  <div class="toolbar">
+    <div class="tabs" id="tabs"></div>
+    <div class="controls">
+      <input id="search" type="search" placeholder="Search domain, issuer, or error...">
+      <select id="sortBy" aria-label="Sort rows">
+        <option value="attention">Sort: Needs attention first</option>
+        <option value="daysAsc">Sort: Expiry soonest</option>
+        <option value="domain">Sort: Domain (A-Z)</option>
+      </select>
+    </div>
+  </div>
+  <section class="panel">
+    <div class="panel-head">
+      <span class="panel-title">Certificate Inventory</span>
+      <span class="panel-count" id="rowCount"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Domain &amp; Cert CN</th>
+            <th>Status</th>
+            <th>Expiry</th>
+            <th>Issuer</th>
+            <th>Summary &amp; Details</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="foot">
+    <span>Click any card or tab above to filter &middot; Click <b>Details</b> on any row for technical TLS &amp; certificate info.</span>
+    <span>Local snapshot from latest check</span>
+  </div>
+</main>
+<script id="payload" type="application/json">{"GeneratedAt":"2026-12-05T12:18:30.2631210+05:30","Summary":{"Total":41,"Valid":27,"Expiring":0,"Expired":0,"HostnameIssues":0,"TrustIssues":0,"Failed":14},"Thresholds":[30,15,7,3],"Results":[{"Domain":"umbrellatree.co.in","CheckedAt":"2026-12-05T12:18:42.5212627+05:30","ExpiryDate":"2027-01-11T06:37:00.0000000Z","DaysRemaining":36,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=umbrellatree.co.in","SanDomains":"umbrellatree.co.in; www.umbrellatree.co.in","WildcardDomains":"","Thumbprint":"955048484B2F00AA6EE51868A471C9013686FC10","TlsProtocol":"Tls13"},{"Domain":"springvalleyschool.info","CheckedAt":"2026-12-05T12:18:41.9371135+05:30","ExpiryDate":"2027-01-25T07:31:51.0000000Z","DaysRemaining":51,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YE2, O=Let\u0027s Encrypt, C=US","Subject":"CN=springvalleyschool.info","SanDomains":"*.springvalleyschool.info; springvalleyschool.info","WildcardDomains":"*.springvalleyschool.info","Thumbprint":"55B69A971019482C5B658DFF0A15EF43114D729C","TlsProtocol":"Tls13"},{"Domain":"aleut.tech","CheckedAt":"2026-12-05T12:18:31.0549196+05:30","ExpiryDate":"2027-02-14T09:06:24.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=aleut.tech","SanDomains":"aleut.tech","WildcardDomains":"","Thumbprint":"0BFE15AA4DD5284F77CA2AA1848F5E1F50FF7080","TlsProtocol":"Tls13"},{"Domain":"arogyaman.in","CheckedAt":"2026-12-05T12:18:31.9438279+05:30","ExpiryDate":"2027-02-14T10:58:25.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=arogyaman.in","SanDomains":"arogyaman.in","WildcardDomains":"","Thumbprint":"E0A99C50E15EC057F1C8BD060C690B7270187BE3","TlsProtocol":"Tls13"},{"Domain":"choprachest.aleut.tech","CheckedAt":"2026-12-05T12:18:33.2526896+05:30","ExpiryDate":"2027-02-14T08:55:31.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=*.aleut.tech","SanDomains":"*.aleut.tech","WildcardDomains":"*.aleut.tech","Thumbprint":"AA8420A03224AFD5DCFFE59E039DFB8A997C4530","TlsProtocol":"Tls13"},{"Domain":"choprachesthospital.com","CheckedAt":"2026-12-05T12:18:33.8138281+05:30","ExpiryDate":"2027-02-14T11:16:40.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=choprachesthospital.com","SanDomains":"choprachesthospital.com","WildcardDomains":"","Thumbprint":"62B9E76777A9406EC38A302EFDD3178733345DA9","TlsProtocol":"Tls13"},{"Domain":"drshubhamthori.com","CheckedAt":"2026-12-05T12:18:34.5218930+05:30","ExpiryDate":"2027-02-14T11:32:20.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=drshubhamthori.com","SanDomains":"drshubhamthori.com","WildcardDomains":"","Thumbprint":"7E1686B72A27B0A092462BBE745348A5B8EB4AA6","TlsProtocol":"Tls13"},{"Domain":"indianmoversassociation.com","CheckedAt":"2026-12-05T12:18:36.8195629+05:30","ExpiryDate":"2027-02-14T09:42:17.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=indianmoversassociation.com","SanDomains":"indianmoversassociation.com","WildcardDomains":"","Thumbprint":"E4AB5F303D20505104083B588BA35263186F1754","TlsProtocol":"Tls13"},{"Domain":"jpbpaan.aleut.tech","CheckedAt":"2026-12-05T12:18:38.1033466+05:30","ExpiryDate":"2027-02-14T08:55:31.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=*.aleut.tech","SanDomains":"*.aleut.tech","WildcardDomains":"*.aleut.tech","Thumbprint":"AA8420A03224AFD5DCFFE59E039DFB8A997C4530","TlsProtocol":"Tls13"},{"Domain":"saiopticians.com","CheckedAt":"2026-12-05T12:18:40.8845583+05:30","ExpiryDate":"2027-02-14T10:42:46.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=saiopticians.com","SanDomains":"saiopticians.com","WildcardDomains":"","Thumbprint":"765CA7277EE74ADE46A34AA101E8AB9060B25BE0","TlsProtocol":"Tls13"},{"Domain":"smilecaredental.co.in","CheckedAt":"2026-12-05T12:18:41.5355224+05:30","ExpiryDate":"2027-02-14T10:05:32.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=smilecaredental.co.in","SanDomains":"smilecaredental.co.in","WildcardDomains":"","Thumbprint":"DBDD02268D9FA2835314E01EBAF8C15DB1DD0088","TlsProtocol":"Tls13"},{"Domain":"umbrellatree.in","CheckedAt":"2026-12-05T12:18:43.1179250+05:30","ExpiryDate":"2027-02-14T09:26:53.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=umbrellatree.in","SanDomains":"umbrellatree.in","WildcardDomains":"","Thumbprint":"76C6393DA3584EBF170DEB9D80743E441159A382","TlsProtocol":"Tls13"},{"Domain":"umbrellatreeai.co.in","CheckedAt":"2026-12-05T12:18:43.6919808+05:30","ExpiryDate":"2027-02-14T10:25:08.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=umbrellatreeai.co.in","SanDomains":"umbrellatreeai.co.in","WildcardDomains":"","Thumbprint":"C32EBF567138D4D1AB1EE25162C2FD0895E07A79","TlsProtocol":"Tls13"},{"Domain":"uniqueeyecare.aleut.tech","CheckedAt":"2026-12-05T12:18:44.2574171+05:30","ExpiryDate":"2027-02-14T08:55:31.0000000Z","DaysRemaining":71,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=*.aleut.tech","SanDomains":"*.aleut.tech","WildcardDomains":"*.aleut.tech","Thumbprint":"AA8420A03224AFD5DCFFE59E039DFB8A997C4530","TlsProtocol":"Tls13"},{"Domain":"greenbeeagri.com","CheckedAt":"2026-12-05T12:18:36.2507613+05:30","ExpiryDate":"2027-02-21T11:21:15.0000000Z","DaysRemaining":78,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=greenbeeagri.com","SanDomains":"greenbeeagri.com","WildcardDomains":"","Thumbprint":"C8201D758848743D0D63010E2E87708B7DE54E6A","TlsProtocol":"Tls13"},{"Domain":"maheshwaripackersandmovers.co.in","CheckedAt":"2026-12-05T12:18:38.7841470+05:30","ExpiryDate":"2027-02-21T10:50:23.0000000Z","DaysRemaining":78,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=maheshwaripackersandmovers.co.in","SanDomains":"maheshwaripackersandmovers.co.in","WildcardDomains":"","Thumbprint":"1C00EC7ADA749B99CD160B6A80DEDCA637D011E6","TlsProtocol":"Tls13"},{"Domain":"uniqueeyecare.in","CheckedAt":"2026-12-05T12:18:44.8420512+05:30","ExpiryDate":"2027-02-21T11:06:33.0000000Z","DaysRemaining":78,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=uniqueeyecare.in","SanDomains":"uniqueeyecare.in","WildcardDomains":"","Thumbprint":"4009E00E86F95D68531686EABACD27340B5E7ED6","TlsProtocol":"Tls13"},{"Domain":"brijwasidawatcaterers.com","CheckedAt":"2026-12-05T12:18:32.5139658+05:30","ExpiryDate":"2027-03-05T05:23:44.0000000Z","DaysRemaining":89,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=brijwasidawatcaterers.com","SanDomains":"brijwasidawatcaterers.com","WildcardDomains":"","Thumbprint":"0C421DCA9B690BA6B661C6453C2F74B737D4654D","TlsProtocol":"Tls13"},{"Domain":"edteckh.co.in","CheckedAt":"2026-12-05T12:18:35.0832165+05:30","ExpiryDate":"2027-03-04T10:19:57.0000000Z","DaysRemaining":89,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR1, O=Let\u0027s Encrypt, C=US","Subject":"CN=edteckh.co.in","SanDomains":"edteckh.co.in","WildcardDomains":"","Thumbprint":"98F1B60109EF34617C0E69CC25E0EA4CABEC2014","TlsProtocol":"Tls13"},{"Domain":"gkheritage.in","CheckedAt":"2026-12-05T12:18:35.6907905+05:30","ExpiryDate":"2027-03-05T05:39:56.0000000Z","DaysRemaining":89,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=gkheritage.in","SanDomains":"gkheritage.in","WildcardDomains":"","Thumbprint":"7D728ECD1C82C61AEF8042FF579B208420B0C4B2","TlsProtocol":"Tls13"},{"Domain":"ipsschool.co.in","CheckedAt":"2026-12-05T12:18:37.4556214+05:30","ExpiryDate":"2027-03-05T04:35:01.0000000Z","DaysRemaining":89,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=ipsschool.co.in","SanDomains":"ipsschool.co.in","WildcardDomains":"","Thumbprint":"FC7675F79A3C200C70A5075DB074FEA4FF32693B","TlsProtocol":"Tls13"},{"Domain":"misssillschool.com","CheckedAt":"2026-12-05T12:18:39.3623931+05:30","ExpiryDate":"2027-03-05T04:54:53.0000000Z","DaysRemaining":89,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=misssillschool.com","SanDomains":"misssillschool.com","WildcardDomains":"","Thumbprint":"C86FA15C7D0E385AD9173C92D13CD2066D9173E0","TlsProtocol":"Tls13"},{"Domain":"rsmakeupstudio.in","CheckedAt":"2026-12-05T12:18:40.1208930+05:30","ExpiryDate":"2027-03-05T05:47:16.0000000Z","DaysRemaining":89,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=YR2, O=Let\u0027s Encrypt, C=US","Subject":"CN=rsmakeupstudio.in","SanDomains":"rsmakeupstudio.in","WildcardDomains":"","Thumbprint":"FAED179070933A7D6017EB5BCE6E991D946A7D21","TlsProtocol":"Tls13"},{"Domain":"drambedkarcollege.co.in","CheckedAt":"2026-12-05T12:18:33.9262081+05:30","ExpiryDate":"2027-05-20T19:44:29.0000000Z","DaysRemaining":166,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=GoDaddy TLS Intermediate CA DV - R1v1, O=GoDaddy.com, C=US","Subject":"CN=drambedkarcollege.co.in","SanDomains":"drambedkarcollege.co.in","WildcardDomains":"","Thumbprint":"0426E4DF0993FA430CCB7C4D3DE7BBDCD5FAAD33","TlsProtocol":"Tls13"},{"Domain":"buzzhive.social","CheckedAt":"2026-12-05T12:18:32.6860383+05:30","ExpiryDate":"2027-05-29T20:39:35.0000000Z","DaysRemaining":175,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=GoDaddy TLS Intermediate CA DV - R1v1, O=GoDaddy.com, C=US","Subject":"CN=buzzhive.social","SanDomains":"buzzhive.social","WildcardDomains":"","Thumbprint":"9AA3AF2E5C12419B09E5FF68AF71525DCCDA6026","TlsProtocol":"Tls13"},{"Domain":"rivierafashion.in","CheckedAt":"2026-12-05T12:18:39.5121966+05:30","ExpiryDate":"2027-06-04T19:04:20.0000000Z","DaysRemaining":181,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=GoDaddy TLS Intermediate CA DV - R1v1, O=GoDaddy.com, C=US","Subject":"CN=rivierafashion.in","SanDomains":"rivierafashion.in","WildcardDomains":"","Thumbprint":"81DB78A3C2BC218A60BA300437B28DC2A7215EDA","TlsProtocol":"Tls13"},{"Domain":"aarambhphysio.com","CheckedAt":"2026-12-05T12:18:30.4718387+05:30","ExpiryDate":"2027-06-16T17:12:53.0000000Z","DaysRemaining":193,"Status":"VALID","HostnameValid":true,"TrustValid":true,"SslPolicyErrors":"None","ChainErrors":"","ConnectionError":"","Issuer":"CN=GoDaddy TLS Intermediate CA DV - R1v1, O=GoDaddy.com, C=US","Subject":"CN=aarambhphysio.com","SanDomains":"aarambhphysio.com","WildcardDomains":"","Thumbprint":"557071BC8C388FABA9C20898CA6BE49A5A90665E","TlsProtocol":"Tls13"},{"Domain":"abvmschool.com","CheckedAt":"2026-12-05T12:18:30.5053604+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"buzzisotope.com","CheckedAt":"2026-12-05T12:18:32.7042406+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"edteckh.com","CheckedAt":"2026-12-05T12:18:35.1142904+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"forms.umbrellatree.co.in","CheckedAt":"2026-12-05T12:18:45.5474499+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"greenbee.buzzhive.social","CheckedAt":"2026-12-05T12:18:45.5744411+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"jainpaanbhandar.com","CheckedAt":"2026-12-05T12:18:37.4850077+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"kmcch.com","CheckedAt":"2026-12-05T12:18:38.1387933+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"krishnacolleges.co.in","CheckedAt":"2026-12-05T12:18:38.1649087+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"maheshwarilogistics.com","CheckedAt":"2026-12-05T12:18:38.1950068+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"mountliteraaskn.com","CheckedAt":"2026-12-05T12:18:39.3874680+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"okmytrips.com","CheckedAt":"2026-12-05T12:18:39.4109630+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"sanjivinidental.com","CheckedAt":"2026-12-05T12:18:40.9074242+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"shivacollege.in","CheckedAt":"2026-12-05T12:18:40.9338407+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""},{"Domain":"shivaschool.in","CheckedAt":"2026-12-05T12:18:40.9624911+05:30","ExpiryDate":null,"DaysRemaining":null,"Status":"CHECK FAILED","HostnameValid":null,"TrustValid":null,"SslPolicyErrors":"ConnectionFailed","ChainErrors":"","ConnectionError":"Exception calling \"EndConnect\" with \"1\" argument(s): \"No such host is known\" --\u003e No such host is known","Issuer":"","Subject":"","SanDomains":"","WildcardDomains":"","Thumbprint":"","TlsProtocol":""}]}</script>
+<script>
+const data = JSON.parse(document.getElementById('payload').textContent);
+const rows = data.Results || [];
+const sum = data.Summary || {};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let activeFilter = 'all';
+let openDetails = new Set();
+
+const attentionCount = (sum.Expired || 0) + (sum.Expiring || 0) + (sum.HostnameIssues || 0) + (sum.TrustIssues || 0) + (sum.Failed || 0);
+const pill = document.getElementById('healthPill');
+if (attentionCount > 0) {
+  pill.className = 'pill-status alert';
+  pill.textContent = attentionCount + ' need attention';
+} else {
+  pill.className = 'pill-status good';
+  pill.textContent = 'All certificates healthy';
+}
+document.getElementById('updated').textContent = 'Last checked: ' + new Date(data.GeneratedAt).toLocaleString();
+
+const cardDefs = [
+  { key: 'all', label: 'All Domains', val: sum.Total || 0, sub: 'Monitored sites', cls: '' },
+  { key: 'attention', label: 'Needs Attention', val: attentionCount, sub: 'Action or check needed', cls: attentionCount ? 'c-bad' : 'c-ok' },
+  { key: 'valid', label: 'Healthy', val: sum.Valid || 0, sub: 'Valid & trusted', cls: 'c-ok' },
+  { key: 'expiring', label: 'Expiring Soon', val: sum.Expiring || 0, sub: 'Within alert window', cls: 'c-warn' },
+  { key: 'expired', label: 'Expired', val: sum.Expired || 0, sub: 'Renew immediately', cls: 'c-bad' },
+  { key: 'failed', label: 'Unreachable', val: sum.Failed || 0, sub: 'DNS / connection error', cls: 'c-info' }
+];
+
+const tabDefs = [
+  { key: 'all', label: 'All (' + (sum.Total || 0) + ')' },
+  { key: 'attention', label: 'Needs Attention (' + attentionCount + ')' },
+  { key: 'expiring', label: 'Expiring (' + (sum.Expiring || 0) + ')' },
+  { key: 'expired', label: 'Expired (' + (sum.Expired || 0) + ')' },
+  { key: 'failed', label: 'Unreachable (' + (sum.Failed || 0) + ')' },
+  { key: 'valid', label: 'Healthy (' + (sum.Valid || 0) + ')' }
+];
+if ((sum.HostnameIssues || 0) + (sum.TrustIssues || 0) > 0) {
+  tabDefs.splice(4, 0, { key: 'certissue', label: 'Trust / Hostname (' + ((sum.HostnameIssues || 0) + (sum.TrustIssues || 0)) + ')' });
+}
+const wildcardCount = rows.filter(r => getWildcards(r).length > 0).length;
+if (wildcardCount > 0) {
+  tabDefs.push({ key: 'wildcard', label: 'Wildcard (' + wildcardCount + ')' });
+}
+
+function setFilter(key) {
+  activeFilter = key;
+  renderChrome();
+  renderRows();
+}
+
+function renderChrome() {
+  document.getElementById('cards').innerHTML = cardDefs.map(c =>
+    `<button type="button" class="card ${c.cls} ${activeFilter === c.key ? 'active' : ''}" onclick="setFilter('${c.key}')">` +
+    `<span class="card-label">${esc(c.label)}</span>` +
+    `<span class="card-val">${c.val}</span>` +
+    `<span class="card-sub">${esc(c.sub)}</span>` +
+    `</button>`
+  ).join('');
+
+  document.getElementById('tabs').innerHTML = tabDefs.map(t =>
+    `<button type="button" class="tab ${activeFilter === t.key ? 'active' : ''}" onclick="setFilter('${t.key}')">${esc(t.label)}</button>`
+  ).join('');
+}
+
+function matchesFilter(r) {
+  const s = r.Status || '';
+  if (activeFilter === 'all') return true;
+  if (activeFilter === 'valid') return s === 'VALID';
+  if (activeFilter === 'expired') return s === 'EXPIRED';
+  if (activeFilter === 'expiring') return s.startsWith('EXPIRING');
+  if (activeFilter === 'failed') return s === 'CHECK FAILED';
+  if (activeFilter === 'certissue') return s === 'HOSTNAME MISMATCH' || s === 'TRUST ERROR';
+  if (activeFilter === 'wildcard') return getWildcards(r).length > 0;
+  if (activeFilter === 'attention') return s !== 'VALID';
+  return true;
+}
+
+function statusMeta(r) {
+  const s = r.Status || '';
+  if (s === 'VALID') return { label: 'VALID', cls: 'ok' };
+  if (s === 'EXPIRED') return { label: 'EXPIRED', cls: 'bad' };
+  if (s === 'CHECK FAILED') return { label: 'UNREACHABLE', cls: 'neu' };
+  if (s === 'HOSTNAME MISMATCH') return { label: 'HOSTNAME MISMATCH', cls: 'bad' };
+  if (s === 'TRUST ERROR') return { label: 'TRUST ERROR', cls: 'bad' };
+  if (s.startsWith('EXPIRING')) return { label: 'EXPIRING SOON', cls: 'warn' };
+  return { label: s, cls: 'neu' };
+}
+
+function parseIssuer(raw) {
+  if (!raw) return '&mdash;';
+  const o = raw.match(/O=([^,]+)/);
+  const cn = raw.match(/CN=([^,]+)/);
+  if (o && cn) return esc(o[1]) + ' <span style="color:#64748b;font-size:12px">(' + esc(cn[1]) + ')</span>';
+  if (o) return esc(o[1]);
+  if (cn) return esc(cn[1]);
+  return esc(raw);
+}
+
+function formatDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatExpiry(r) {
+  if (r.DaysRemaining === null || r.DaysRemaining === undefined) return '<span class="days-date">&mdash;</span>';
+  const d = r.DaysRemaining;
+  const dateStr = formatDate(r.ExpiryDate);
+  if (d < 0) return `<div class="days-main days-bad">${Math.abs(d)} days ago</div><div class="days-date">${esc(dateStr)}</div>`;
+  if (d === 0) return `<div class="days-main days-bad">Expires today</div><div class="days-date">${esc(dateStr)}</div>`;
+  if (d <= 30) return `<div class="days-main days-warn">${d} days left</div><div class="days-date">${esc(dateStr)}</div>`;
+  return `<div class="days-main days-ok">${d} days left</div><div class="days-date">${esc(dateStr)}</div>`;
+}
+
+function friendlySummary(r) {
+  const s = r.Status || '';
+  if (s === 'VALID') return 'Certificate valid &amp; trusted';
+  if (s.startsWith('EXPIRING')) return 'Renew soon (' + r.DaysRemaining + ' days remaining)';
+  if (s === 'EXPIRED') return 'Expired ' + Math.abs(r.DaysRemaining) + ' days ago &mdash; renewal required';
+  if (s === 'HOSTNAME MISMATCH') return 'Certificate name does not match domain';
+  if (s === 'TRUST ERROR') return 'Untrusted or incomplete certificate chain';
+  const err = r.ConnectionError || '';
+  if (/No such host is known/i.test(err)) return 'DNS not found (no such host)';
+  if (/timed out/i.test(err)) return 'Connection timed out on port 443';
+  if (/refused/i.test(err)) return 'Connection refused on port 443';
+  return err ? esc(err) : 'Connection failed';
+}
+
+function boolBadge(val, t, f) {
+  if (val === true) return `<span class="badge ok">${t}</span>`;
+  if (val === false) return `<span class="badge bad">${f}</span>`;
+  return `<span class="badge neu">UNKNOWN</span>`;
+}
+
+function priorityRank(r) {
+  const s = r.Status || '';
+  if (s === 'EXPIRED') return 1;
+  if (s.startsWith('EXPIRING')) return 2;
+  if (s === 'HOSTNAME MISMATCH' || s === 'TRUST ERROR') return 3;
+  if (s === 'CHECK FAILED') return 4;
+  return 5;
+}
+
+function sortRows(list, mode) {
+  const copy = [...list];
+  if (mode === 'domain') return copy.sort((a, b) => a.Domain.localeCompare(b.Domain));
+  if (mode === 'daysAsc') {
+    return copy.sort((a, b) => (a.DaysRemaining ?? 999999) - (b.DaysRemaining ?? 999999) || a.Domain.localeCompare(b.Domain));
+  }
+  return copy.sort((a, b) => priorityRank(a) - priorityRank(b) || (a.DaysRemaining ?? 999999) - (b.DaysRemaining ?? 999999) || a.Domain.localeCompare(b.Domain));
+}
+
+function parseSubjectCN(raw) {
+  if (!raw) return '';
+  const cn = raw.match(/CN=([^,]+)/i);
+  return cn ? cn[1].trim() : raw.trim();
+}
+
+function splitList(raw) {
+  if (!raw) return [];
+  return String(raw).split(';').map(x => x.trim()).filter(Boolean);
+}
+
+function getWildcards(r) {
+  const seen = new Set();
+  const add = v => { if (v && v.startsWith('*.') && !seen.has(v)) seen.add(v); };
+  splitList(r.WildcardDomains).forEach(add);
+  splitList(r.SanDomains).forEach(add);
+  const cn = parseSubjectCN(r.Subject);
+  add(cn);
+  return [...seen];
+}
+
+function showCopied(btn) {
+  const orig = btn.getAttribute('data-label') || 'Copy';
+  btn.textContent = 'Copied';
+  btn.classList.add('copied');
+  clearTimeout(btn._copyTimer);
+  btn._copyTimer = setTimeout(() => {
+    btn.textContent = orig;
+    btn.classList.remove('copied');
+  }, 1400);
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
+}
+
+function copyText(btn) {
+  const text = btn.getAttribute('data-copy') || '';
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showCopied(btn)).catch(() => {
+      fallbackCopy(text);
+      showCopied(btn);
+    });
+  } else {
+    fallbackCopy(text);
+    showCopied(btn);
+  }
+}
+
+function toggleDetail(domain) {
+  if (openDetails.has(domain)) openDetails.delete(domain);
+  else openDetails.add(domain);
+  renderRows();
+}
+
+function renderRows() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const sortMode = document.getElementById('sortBy').value;
+  const filtered = sortRows(
+    rows.filter(r => matchesFilter(r) && (!q || JSON.stringify(r).toLowerCase().includes(q))),
+    sortMode
+  );
+
+  document.getElementById('rowCount').textContent = `Showing ${filtered.length} of ${rows.length} domains`;
+
+  if (!filtered.length) {
+    document.getElementById('rows').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:28px;color:#64748b">No domains match the selected filter.</td></tr>';
+    return;
+  }
+
+  document.getElementById('rows').innerHTML = filtered.map(r => {
+    const meta = statusMeta(r);
+    const isOpen = openDetails.has(r.Domain);
+    const certCn = parseSubjectCN(r.Subject);
+    const wildcards = getWildcards(r);
+    const cnIsWild = certCn.startsWith('*.');
+    const certLine = certCn
+      ? `<div class="dom-sub"><span>Cert CN:</span><span class="dom-cn">${esc(certCn)}</span>${cnIsWild ? '<span class="badge-wild">WILDCARD</span>' : ''}<button type="button" class="btn-copy" data-label="Copy" data-copy="${esc(certCn)}" onclick="copyText(this)">Copy</button></div>`
+      : `<div class="dom-sub"><span>Cert CN:</span><span>&mdash;</span></div>`;
+    const extraWildcards = wildcards.filter(w => w !== certCn);
+    const wildLine = extraWildcards.length
+      ? extraWildcards.map(w => `<div class="dom-sub"><span class="badge-wild">WILDCARD</span><span class="dom-cn">${esc(w)}</span><button type="button" class="btn-copy" data-label="Copy" data-copy="${esc(w)}" onclick="copyText(this)">Copy</button></div>`).join('')
+      : '';
+    const sanList = splitList(r.SanDomains);
+    const techErrors = [r.ConnectionError, r.SslPolicyErrors !== 'None' ? r.SslPolicyErrors : '', r.ChainErrors].filter(Boolean).join(' | ');
+
+    return `
+      <tr class="main-row">
+        <td>
+          <div class="dom-line">
+            <span class="dom-name">${esc(r.Domain)}</span>
+            <button type="button" class="btn-copy" data-label="Copy" data-copy="${esc(r.Domain)}" onclick="copyText(this)">Copy</button>
+          </div>
+          ${certLine}
+          ${wildLine}
+        </td>
+        <td><span class="badge ${meta.cls}">${esc(meta.label)}</span></td>
+        <td>${formatExpiry(r)}</td>
+        <td><div class="ca-name">${parseIssuer(r.Issuer)}</div></td>
+        <td>
+          <div class="det-cell">
+            <span class="summary-msg">${friendlySummary(r)}</span>
+            <button type="button" class="btn-det" data-domain="${esc(r.Domain)}" onclick="toggleDetail(this.getAttribute('data-domain'))">${isOpen ? 'Hide' : 'Details'}</button>
+          </div>
+        </td>
+      </tr>
+      <tr class="detail-row ${isOpen ? 'open' : ''}">
+        <td colspan="5" style="padding:0">
+          <div class="detail-box">
+            <div class="kv"><span>Hostname Check</span><strong>${boolBadge(r.HostnameValid, 'MATCH', 'MISMATCH')}</strong></div>
+            <div class="kv"><span>Trust Chain</span><strong>${boolBadge(r.TrustValid, 'TRUSTED', 'UNTRUSTED')}</strong></div>
+            <div class="kv"><span>TLS Protocol</span><strong>${esc(r.TlsProtocol || 'N/A')}</strong></div>
+            <div class="kv"><span>Subject</span><strong>${esc(r.Subject || 'N/A')}</strong></div>
+            <div class="kv"><span>Wildcard Domains</span><strong>${wildcards.length ? esc(wildcards.join(', ')) : 'None'}</strong></div>
+            <div class="kv"><span>Thumbprint</span><code>${esc(r.Thumbprint || 'N/A')}</code></div>
+            <div class="kv"><span>Full Issuer</span><strong>${esc(r.Issuer || 'N/A')}</strong></div>
+            <div class="kv" style="grid-column:1/-1"><span>SAN Domains (Covered)</span><code>${sanList.length ? esc(sanList.join(', ')) : 'N/A (Run checker to populate)'}</code></div>
+            <div class="kv" style="grid-column:1/-1"><span>Raw Connection / Validation Output</span><code>${esc(techErrors || 'No errors')}</code></div>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+document.getElementById('search').addEventListener('input', renderRows);
+document.getElementById('sortBy').addEventListener('change', renderRows);
+renderChrome();
+renderRows();
+</script>
+</body>
+</html>
