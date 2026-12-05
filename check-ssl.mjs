@@ -215,8 +215,12 @@ async function main() {
   if (!fs.existsSync(templatePath)) {
     throw new Error(`Dashboard template not found: ${templatePath}`);
   }
+  const actionsUrl = process.env.GITHUB_REPOSITORY
+    ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/workflows/ssl-monitor.yml`
+    : 'https://github.com/codebysrk/ssl-monitor/actions/workflows/ssl-monitor.yml';
   const jsonPayload = JSON.stringify({
     GeneratedAt: runAt.toISOString(),
+    ActionsUrl: actionsUrl,
     Summary: summary,
     Thresholds: report.Thresholds,
     Results: sorted

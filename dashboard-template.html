@@ -28,6 +28,8 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-0.01em}
 .btn-refresh{display:inline-flex;align-items:center;gap:6px;border:1px solid #60a5fa80;background:#2563eb;color:#fff;border-radius:999px;padding:7px 14px;font:600 12px/1 inherit;cursor:pointer;transition:background .15s,opacity .15s}
 .btn-refresh:hover{background:#1d4ed8}
 .btn-refresh:disabled{opacity:.65;cursor:wait}
+.btn-scan{display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff38;background:#ffffff14;color:#e2e8f0;border-radius:999px;padding:7px 14px;font:600 12px/1 inherit;text-decoration:none;transition:background .15s,border-color .15s}
+.btn-scan:hover{background:#ffffff24;border-color:#ffffff66;color:#fff}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:rot .7s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 .notice-bar{display:none;margin:0 0 14px;padding:10px 14px;border-radius:10px;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--ink)}
@@ -111,6 +113,7 @@ tr.detail-row.open{display:table-row}
       <span id="healthPill" class="pill-status">Loading...</span>
       <span id="updated" class="pill-status"></span>
       <button type="button" id="refreshBtn" class="btn-refresh" onclick="runLiveRefresh()">Refresh Now</button>
+      <a id="runScanBtn" class="btn-scan" href="https://github.com/codebysrk/ssl-monitor/actions/workflows/ssl-monitor.yml" target="_blank" rel="noopener">Run New Scan &#8599;</a>
     </div>
   </div>
 </header>
@@ -180,6 +183,15 @@ function applyData(nextData) {
     pill.textContent = 'All certificates healthy';
   }
   document.getElementById('updated').textContent = 'Last checked: ' + new Date(data.GeneratedAt).toLocaleString();
+  const scanBtn = document.getElementById('runScanBtn');
+  if (scanBtn) {
+    const host = window.location.hostname || '';
+    const parts = (window.location.pathname || '').split('/').filter(Boolean);
+    if (data.ActionsUrl) scanBtn.href = data.ActionsUrl;
+    else if (host.endsWith('.github.io') && parts.length > 0) {
+      scanBtn.href = `https://github.com/${host.slice(0, -'.github.io'.length)}/${parts[0]}/actions/workflows/ssl-monitor.yml`;
+    }
+  }
 
   cardDefs = [
     { key: 'all', label: 'All Domains', val: sum.Total || 0, sub: 'Monitored sites', cls: '' },
