@@ -1,8 +1,0 @@
-{
-  "name": "ssl-monitor",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": "22.x"
-  }
-}

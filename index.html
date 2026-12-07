@@ -194,7 +194,7 @@ tr.detail-row.open{display:table-row}
       </div>
     </div>
     <div class="actions">
-      <button type="button" id="refreshBtn" class="btn btn-primary" onclick="runLiveRefresh()">Refresh Now</button>
+      <button type="button" id="refreshBtn" class="btn btn-primary" onclick="reloadStaticSnapshot(this)">Reload Latest</button>
       <a id="runScanBtn" class="btn" href="https://github.com/codebysrk/ssl-monitor/actions/workflows/ssl-monitor.yml" target="_blank" rel="noopener">Run New Scan &#8599;</a>
     </div>
   </div>
@@ -273,18 +273,10 @@ function applyData(nextData) {
   }
   document.getElementById('updated').textContent = 'Checked ' + new Date(data.GeneratedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-  const isGhPages = (window.location.hostname || '').endsWith('.github.io');
   const isLocalFile = window.location.protocol === 'file:';
   const refreshBtn = document.getElementById('refreshBtn');
-  if (refreshBtn && !refreshBtn.disabled) {
-    if (isLocalFile) {
-      refreshBtn.style.display = 'none';
-    } else if (isGhPages) {
-      refreshBtn.textContent = 'Reload Latest';
-      refreshBtn.title = 'Fetch latest deployed snapshot';
-    } else {
-      refreshBtn.textContent = 'Refresh Now';
-    }
+  if (refreshBtn) {
+    refreshBtn.style.display = isLocalFile ? 'none' : 'inline-flex';
   }
 
   const scanBtn = document.getElementById('runScanBtn');
@@ -327,6 +319,10 @@ function showNotice(cls, msg) {
 }
 
 async function reloadStaticSnapshot(btn) {
+  if (location.protocol === 'file:') {
+    showNotice('warn', 'Opened as a local file. Run <b>Run-SSL-Checker.bat</b> to refresh locally.');
+    return;
+  }
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span> Reloading...';
   try {
@@ -338,45 +334,12 @@ async function reloadStaticSnapshot(btn) {
     if (!m) throw new Error('Snapshot payload not found');
     const nextData = JSON.parse(m[1]);
     applyData(nextData);
-    showNotice('ok', 'Latest deployed snapshot loaded &middot; Checked: <b>' + esc(new Date(nextData.GeneratedAt).toLocaleString()) + '</b>');
+    showNotice('ok', 'Latest snapshot loaded &middot; Checked: <b>' + esc(new Date(nextData.GeneratedAt).toLocaleString()) + '</b>');
   } catch (err) {
     showNotice('bad', 'Reload failed: ' + esc(err?.message || err));
   } finally {
     btn.disabled = false;
     btn.textContent = 'Reload Latest';
-  }
-}
-
-async function runLiveRefresh() {
-  const btn = document.getElementById('refreshBtn');
-  if (location.protocol === 'file:') {
-    showNotice('warn', 'Opened as a local file. Run <b>Run-SSL-Checker.bat</b> to refresh locally.');
-    return;
-  }
-  if ((window.location.hostname || '').endsWith('.github.io')) {
-    await reloadStaticSnapshot(btn);
-    return;
-  }
-
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span> Checking...';
-  try {
-    const res = await fetch('/api/check', { cache: 'no-store' });
-    const ct = res.headers.get('content-type') || '';
-    if (res.status === 404 || !ct.includes('application/json')) {
-      await reloadStaticSnapshot(btn);
-      return;
-    }
-    const nextData = await res.json();
-    if (!res.ok) throw new Error(nextData.error || ('HTTP ' + res.status));
-    applyData(nextData);
-    const secs = nextData.DurationMs ? (nextData.DurationMs / 1000).toFixed(1) + 's' : 'done';
-    showNotice('ok', 'Live SSL check completed in <b>' + esc(secs) + '</b> &middot; Checked ' + (nextData.Summary?.Total || 0) + ' domains.');
-  } catch (err) {
-    showNotice('bad', 'Live check failed: ' + esc(err?.message || err));
-  } finally {
-    btn.disabled = false;
-    btn.textContent = (window.location.hostname || '').endsWith('.github.io') ? 'Reload Latest' : 'Refresh Now';
   }
 }
 
